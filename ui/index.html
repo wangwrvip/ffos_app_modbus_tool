@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modbus 调试工具</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Modbus 调试工具</h1>
+    <span id="conn-status" class="badge badge-idle">未连接</span>
+    <span class="meta">com.ffos.modbustool</span>
+  </header>
+
+  <main class="layout">
+    <!-- 配置面板 -->
+    <section class="panel" id="config-panel">
+      <h2>配置</h2>
+      <div class="form-grid">
+        <label>模式
+          <select id="cfg-mode">
+            <option value="slave">从站（Slave）</option>
+            <option value="master">主站（Master）</option>
+          </select>
+        </label>
+        <label>传输
+          <select id="cfg-transport">
+            <option value="tcp">Modbus TCP</option>
+            <option value="rtu">RTU 串口</option>
+            <option value="rtu_over_tcp">RTU over TCP</option>
+            <option value="ascii">ASCII</option>
+          </select>
+        </label>
+        <label>单元 ID（主站目标 / 默认从站，1-247）
+          <input id="cfg-unit" type="number" min="1" max="247" value="1">
+        </label>
+        <!-- TCP 监听项：从站 + TCP / RTU over TCP -->
+        <label data-show="tcp-listen">监听地址 (回环)
+          <input id="cfg-listen" type="text" value="127.0.0.1">
+        </label>
+        <label data-show="tcp-listen">监听端口
+          <input id="cfg-port" type="number" min="1" max="65535" value="1502">
+        </label>
+        <!-- TCP 远端项：主站 + TCP / RTU over TCP / ASCII -->
+        <label data-show="tcp-remote">远端地址
+          <input id="cfg-remote" type="text" value="127.0.0.1">
+        </label>
+        <label data-show="tcp-remote">远端端口
+          <input id="cfg-remote-port" type="number" min="1" max="65535" value="502">
+        </label>
+        <!-- 串口项：RTU（从站/主站）或 ASCII（从站走串口） -->
+        <label data-show="serial">串口设备
+          <input id="cfg-serial-device" type="text" placeholder="/dev/ttyUSB0">
+        </label>
+        <label data-show="serial">波特率
+          <select id="cfg-baud">
+            <option>1200</option><option>2400</option><option>4800</option>
+            <option selected>9600</option><option>19200</option>
+            <option>38400</option><option>57600</option><option>115200</option>
+          </select>
+        </label>
+        <label data-show="serial">校验
+          <select id="cfg-parity"><option value="N">无 (N)</option><option value="E">偶 (E)</option><option value="O">奇 (O)</option></select>
+        </label>
+        <label data-show="serial">停止位
+          <select id="cfg-stopbits"><option value="1">1</option><option value="2">2</option></select>
+        </label>
+        <label class="inline" data-show="role-slave"><input id="cfg-clear-on-start" type="checkbox"> 启动时清空数据表</label>
+        <label class="inline" data-show="ignore-unit"><input id="cfg-ignore-unit" type="checkbox"> 忽略 Unit ID（TCP 所有请求按默认从站处理）</label>
+      </div>
+      <div class="actions">
+        <button id="btn-save-config" type="button">保存配置</button>
+        <button id="btn-load-config" type="button">重新读取</button>
+      </div>
+    </section>
+
+    <!-- 从站控制（从站模式） -->
+    <section class="panel" id="slave-panel" data-show="role-slave">
+      <h2>从站控制</h2>
+      <div class="actions">
+        <button id="btn-slave-start" type="button">启动从站</button>
+        <button id="btn-slave-stop" type="button">停止从站</button>
+        <button id="btn-slave-status" type="button">刷新状态</button>
+      </div>
+      <pre id="slave-status-out" class="out">未启动</pre>
+    </section>
+
+    <!-- 主站读写（主站模式） -->
+    <section class="panel" id="master-panel" data-show="role-master">
+      <h2>主站读写</h2>
+      <div class="form-grid">
+        <label>功能码
+          <select id="master-fn">
+            <option value="3">03 读保持寄存器</option>
+            <option value="4">04 读输入寄存器</option>
+            <option value="1">01 读线圈</option>
+            <option value="2">02 读离散输入</option>
+            <option value="6">06 写单寄存器</option>
+            <option value="5">05 写单线圈</option>
+            <option value="16">10 写多寄存器</option>
+            <option value="15">0F 写多线圈</option>
+          </select>
+        </label>
+        <label>起始地址
+          <input id="master-addr" type="number" min="0" value="0">
+        </label>
+        <label>数量
+          <input id="master-qty" type="number" min="1" value="1">
+        </label>
+        <label>写值（十进制/十六进制 0x）或逗号分隔列表
+          <input id="master-value" type="text" placeholder="0 或 1,0,1">
+        </label>
+        <label>轮询间隔 ms
+          <input id="master-interval" type="number" min="100" value="1000">
+        </label>
+      </div>
+      <div class="actions">
+        <button id="btn-master-read" type="button">读</button>
+        <button id="btn-master-write" type="button">写</button>
+        <button id="btn-poll-start" type="button">开始轮询</button>
+        <button id="btn-poll-stop" type="button">停止轮询</button>
+      </div>
+      <pre id="master-out" class="out">等待操作…</pre>
+    </section>
+
+    <!-- 从站列表（多从站 ID 各自数据表） -->
+    <section class="panel wide" id="slaves-panel" data-show="role-slave">
+      <h2>从站列表（多从站 ID）</h2>
+      <div class="actions">
+        <label>新增 Unit ID <input id="new-slave-unit" type="number" min="1" max="247" value="2"></label>
+        <label>线圈数 <input id="new-slave-coils" type="number" min="1" max="65536" value="1000"></label>
+        <label>离散输入数 <input id="new-slave-discrete" type="number" min="1" max="65536" value="1000"></label>
+        <label>保持寄存器数 <input id="new-slave-holding" type="number" min="1" max="65536" value="1000"></label>
+        <label>输入寄存器数 <input id="new-slave-input" type="number" min="1" max="65536" value="1000"></label>
+        <button id="btn-slave-add" type="button">添加到从站列表</button>
+      </div>
+      <div class="table-wrap">
+        <table class="logs">
+          <thead><tr><th>Unit ID</th><th>线圈</th><th>离散输入</th><th>保持寄存器</th><th>输入寄存器</th><th>操作</th></tr></thead>
+          <tbody id="slaves-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 数据表 -->
+    <section class="panel wide" id="datastore-panel">
+      <h2>四区数据表 <span id="ds-slave-label" class="muted">（从站 ID: —）</span></h2>
+      <div class="tabs">
+        <button class="tab active" data-area="coils" type="button">线圈 Coils</button>
+        <button class="tab" data-area="discrete" type="button">离散输入 Discrete</button>
+        <button class="tab" data-area="holding" type="button">保持寄存器 Holding</button>
+        <button class="tab" data-area="input" type="button">输入寄存器 Input</button>
+      </div>
+      <div class="actions">
+        <label>起始地址 <input id="ds-start" type="number" min="0" value="0"></label>
+        <label>条数 <input id="ds-count" type="number" min="1" max="256" value="32"></label>
+        <button id="btn-ds-refresh" type="button">刷新</button>
+        <button id="btn-ds-clear" type="button">清空当前区</button>
+      </div>
+      <div id="ds-table-wrap" class="table-wrap"></div>
+    </section>
+
+    <!-- 通讯日志 -->
+    <section class="panel wide" id="logs-panel">
+      <h2>通讯日志</h2>
+      <div class="actions">
+        <button id="btn-logs-refresh" type="button">刷新日志</button>
+        <button id="btn-logs-clear" type="button">清空日志</button>
+      </div>
+      <div class="table-wrap">
+        <table class="logs">
+          <thead><tr><th>时间</th><th>方向</th><th>传输</th><th>单元</th><th>功能</th><th>摘要</th></tr></thead>
+          <tbody id="logs-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="./logic.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

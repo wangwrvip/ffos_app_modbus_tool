@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 2,
+  "id": "com.ffos.modbustool",
+  "name": "Modbus 调试工具",
+  "version": "0.1.0",
+  "description": "ffos Modbus 调试工具：Modbus TCP/RTU/ASCII 从站模拟与主站读写调试，支持 amd64/arm64",
+  "icon": "icon.svg",
+  "publisher": "ffos",
+  "trust": "trusted",
+  "entry": {
+    "type": "iframe",
+    "path": "/"
+  },
+  "permissions": ["root"],
+  "service": {
+    "command": [
+      "bin/server"
+    ],
+    "upstream": {
+      "kind": "unix"
+    }
+  }
+}
